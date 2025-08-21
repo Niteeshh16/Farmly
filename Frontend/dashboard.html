@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Farmly - Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body, html { height: 100%; margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc; }
+    #sidebar { height: 100vh; width: 250px; position: fixed; top: 0; left: 0; background-color: #1a5e24; color: white; display: flex; flex-direction: column; padding-top: 1.5rem; transition: width 0.3s ease; }
+    #sidebar .nav-link { color: #c7d2ca; font-weight: 600; padding: 1rem 1.5rem; border-left: 4px solid transparent; transition: all 0.3s ease; cursor: pointer; }
+    #sidebar .nav-link:hover, #sidebar .nav-link.active { background-color: #145019; color: white; border-left: 4px solid #a3d89b; }
+    #sidebar h3 { color: #a3d89b; text-align: center; margin-bottom: 2rem; font-weight: 700; }
+    #main-content { margin-left: 250px; padding: 2rem 3rem; height: 100vh; overflow-y: auto; }
+    #topbar { position: fixed; top: 0; left: 250px; right: 0; height: 60px; background-color: white; box-shadow: 0 1px 6px rgb(0 0 0 / 0.1); display: flex; align-items: center; padding: 0 2rem; z-index: 100; }
+    #topbar h4 { margin: 0; color: #1a5e24; font-weight: 700; }
+    #content-wrapper { padding-top: 80px; }
+    .btn-primary { background-color: #1a5e24; border: none; }
+    .btn-primary:hover { background-color: #145019; }
+    .card-img-top { object-fit: cover; height: 180px; }
+    .like-btn, .comment-btn { cursor: pointer; margin-right: 10px; font-weight: 600; }
+    .comment-section { margin-top: 0.5rem; }
+    .comment { border-top: 1px solid #ddd; padding: 4px 0; font-size: 0.9rem; }
+    .chat-container { display:flex; flex-direction:column; gap:10px; max-height:400px; overflow-y:auto; margin-top:1rem; }
+    .chat-message { padding: 8px 12px; border-radius: 12px; max-width:70%; }
+    .chat-sent { background-color:#1a5e24; color:white; align-self:flex-end; }
+    .chat-received { background-color:#e2e8f0; color:black; align-self:flex-start; }
+  </style>
+</head>
+<body>
+
+<nav id="sidebar">
+<h3 id="homeBtn" style="cursor:pointer;">Farmly</h3>
+  <a class="nav-link active" id="nav-add-listing">Add Listing</a>
+  <a class="nav-link" id="nav-view-listings">View Listings</a>
+  <a class="nav-link" id="nav-share-posts">Share Post</a>
+  <a class="nav-link" id="nav-worker-posts">Worker Posts</a>
+  <a class="nav-link" id="nav-messages">Messages</a>
+  <a class="nav-link" id="nav-logout">Logout</a>
+</nav>
+
+<div id="main-content">
+  <div id="topbar">
+    <h4>Welcome,</h4>
+  </div>
+  <div id="content-wrapper">
+    <div id="page-content">
+    </div>
+  </div>
+</div>
+
+<script>
+
+
+
+
+</script>
+
+<script>
+const navAdd = document.getElementById('nav-add-listing');
+const navView = document.getElementById('nav-view-listings');
+const navShare = document.getElementById('nav-share-posts');
+const navWorker = document.getElementById('nav-worker-posts');
+const navMessages = document.getElementById('nav-messages');
+const navLogout = document.getElementById('nav-logout');
+const content = document.getElementById('page-content');
+const token = localStorage.getItem('token');
+if (!token) window.location.href = 'farmly.html';
+
+// -------- HTML Snippets --------
+const addListingHTML = `
+  <h2>Add New Crop Listing</h2>
+  <form id="addListingForm" enctype="multipart/form-data" style="max-width:600px;">
+    <div class="mb-3"><label>Crop Name</label><input type="text" id="cropNameInput" class="form-control" required /></div>
+    <div class="mb-3"><label>Description</label><textarea id="description" class="form-control" rows="3" required></textarea></div>
+    <div class="mb-3"><label>Price (₹)</label><input type="number" id="price" class="form-control" min="0" step="0.01" required /></div>
+    <div class="mb-3"><label>Quantity</label><input type="number" id="quantity" class="form-control" min="1" required /></div>
+    <div class="mb-3"><label>Image</label><input type="file" id="image" class="form-control" accept="image/*" /></div>
+    <button type="submit" class="btn btn-primary">Add Listing</button>
+    <div id="message" class="mt-3"></div>
+  </form>
+`;
+
+const viewListingsHTML = `<h2>Marketplace Listings</h2><div id="listings" class="row row-cols-1 row-cols-md-3 g-4 mt-3"></div>`;
+
+const sharePostsHTML = `
+  <h2>Share Your Experience</h2>
+  <form id="sharePostForm" enctype="multipart/form-data" style="max-width:600px;">
+    <div class="mb-3"><textarea id="shareContent" class="form-control" rows="3" placeholder="Share your experience..." required></textarea></div>
+    <div class="mb-3"><label>Image (optional)</label><input type="file" id="shareImage" class="form-control" accept="image/*" /></div>
+    <button type="submit" class="btn btn-primary">Post</button>
+    <div id="shareMessage" class="mt-3"></div>
+  </form>
+  <hr/>
+  <div id="sharePostsList" class="row row-cols-1 row-cols-md-2 g-4 mt-3"></div>
+`;
+
+const workerPostsHTML = `
+  <h2>Want workers / Looking For Work</h2>
+  <form id="workerPostForm" style="max-width:600px;">
+    <div class="mb-3"><label>Type</label><select id="workerType" class="form-control" required><option value="">Select</option><option value="need_worker">Need Worker</option><option value="available_worker">Available</option></select></div>
+    <div class="mb-3"><label>Title</label><input type="text" id="workerTitle" class="form-control" required /></div>
+    <div class="mb-3"><label>Description</label><textarea id="workerDescription" class="form-control" rows="3" required></textarea></div>
+    <div class="mb-3"><label>Location</label><input type="text" id="workerLocation" class="form-control" required /></div>
+    <div class="mb-3"><label>Work Date</label><input type="date" id="workerDate" class="form-control" required /></div>
+    <button type="submit" class="btn btn-primary">Post</button>
+    <div id="workerMessage" class="mt-3"></div>
+  </form>
+  <hr/>
+  <div id="workerPostsList" class="row row-cols-1 row-cols-md-2 g-4 mt-3"></div>
+`;
+
+const messagesHTML = `
+  <h2>Messaging</h2>
+  <div style="display:flex; gap:1rem;">
+    <div style="flex:1;">
+      <input type="text" id="chatUserId" placeholder="Enter receiver ID" class="form-control mb-2"/>
+      <button id="loadChatBtn" class="btn btn-primary mb-2">Load Chat</button>
+      <div id="chatMessages" class="chat-container border p-2 bg-white"></div>
+      <textarea id="chatInput" class="form-control mt-2" rows="2" placeholder="Type a message..."></textarea>
+      <button id="sendChatBtn" class="btn btn-primary mt-2">Send</button>
+    </div>
+  </div>
+  <div id="messageStatus" class="mt-2"></div>
+`;
+
+// ---------- Navigation ----------
+function setActiveNav(active) {
+  [navAdd, navView, navShare, navWorker, navMessages].forEach(n => n.classList.remove('active'));
+  active.classList.add('active');
+}
+
+// ---------- Add Listing ----------
+function loadAddListing() {
+  setActiveNav(navAdd);
+  content.innerHTML = addListingHTML;
+  const form = document.getElementById('addListingForm');
+  const messageDiv = document.getElementById('message');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    messageDiv.textContent = '';
+    const cropName = document.getElementById('cropNameInput').value.trim();
+    const description = document.getElementById('description').value.trim();
+    const price = document.getElementById('price').value;
+    const quantity = document.getElementById('quantity').value;
+    const imageFile = document.getElementById('image').files[0];
+    const formData = new FormData();
+    formData.append('crop_name', cropName);
+    formData.append('description', description);
+    formData.append('price', price);
+    formData.append('quantity', quantity);
+    if (imageFile) formData.append('image', imageFile);
+    try {
+      const res = await fetch('/api/listings', { method:'POST', headers:{'Authorization':'Bearer '+token}, body:formData });
+      const data = await res.json();
+      messageDiv.textContent = res.ok ? 'Listing added successfully.' : data.error;
+      messageDiv.style.color = res.ok ? 'green':'red';
+      if(res.ok) form.reset();
+    } catch { messageDiv.textContent='Server error.'; messageDiv.style.color='red'; }
+  });
+}
+
+// ---------- View Listings ----------
+async function loadViewListings() {
+  setActiveNav(navView);
+  content.innerHTML = viewListingsHTML;
+  const container = document.getElementById('listings');
+  try {
+    const res = await fetch('/api/listings', { headers:{'Authorization':'Bearer '+token} });
+    const listings = await res.json();
+    container.innerHTML = listings.length ? '' : '<p class="text-center">No listings available.</p>';
+    listings.forEach(l => {
+      const card = document.createElement('div');
+      card.className='col';
+      card.innerHTML = `
+        <div class="card h-100 shadow-sm">
+          ${l.image_url? `<img src="${l.image_url}" class="card-img-top">` : ''}
+          <div class="card-body d-flex flex-column">
+            <h5 class="card-title">${l.crop_name}</h5>
+            <p class="card-text flex-grow-1">${l.description}</p>
+            <p><strong>Price:</strong> ₹${l.price}</p>
+            <p><strong>Quantity:</strong> ${l.quantity}</p>
+          </div>
+        </div>`;
+      container.appendChild(card);
+    });
+  } catch { container.innerHTML='<p class="text-danger">Failed to load listings.</p>'; }
+}
+
+// ---------- Share Posts with Likes & Comments ----------
+function loadSharePosts() {
+  setActiveNav(navShare);
+  content.innerHTML = sharePostsHTML;
+
+  const form = document.getElementById('sharePostForm');
+  const msgDiv = document.getElementById('shareMessage');
+
+  async function loadPosts() {
+    const container = document.getElementById('sharePostsList');
+    try {
+      const res = await fetch('/api/shareposts', { headers:{'Authorization':'Bearer '+token} });
+      const posts = await res.json();
+      container.innerHTML = posts.length ? '' : '<p>No posts yet.</p>';
+      posts.forEach(p=>{
+        const card=document.createElement('div');
+        card.className='col';
+        card.innerHTML=`
+          <div class="card h-100 shadow-sm">
+            ${p.image_url? `<img src="${p.image_url}" class="card-img-top">` : ''}
+            <div class="card-body">
+              <h5>${p.name}</h5>
+              <p>${p.content}</p>
+              <small class="text-muted">${new Date(p.created_at).toLocaleString()}</small>
+              <div class="mt-2">
+                <span class="like-btn" data-id="${p.post_id}">👍 Like (${p.likes})</span>
+                <span class="comment-btn" data-id="${p.post_id}">💬 Comment</span>
+              </div>
+              <div class="comment-section" id="comments-${p.post_id}" style="display:none;">
+                <div class="mb-2" id="commentList-${p.post_id}"></div>
+                <input type="text" class="form-control mb-1" id="commentInput-${p.post_id}" placeholder="Write a comment...">
+                <button class="btn btn-primary btn-sm mb-2" data-postid="${p.post_id}">Post Comment</button>
+              </div>
+            </div>
+          </div>`;
+        container.appendChild(card);
+      });
+
+      document.querySelectorAll('.like-btn').forEach(btn=>{
+        btn.addEventListener('click', async ()=>{
+          const id=btn.getAttribute('data-id');
+          await fetch(`/api/shareposts/${id}/like`, { method:'POST', headers:{'Authorization':'Bearer '+token} });
+          loadPosts();
+        });
+      });
+
+      document.querySelectorAll('.comment-btn').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const id=btn.getAttribute('data-id');
+          const section=document.getElementById(`comments-${id}`);
+          section.style.display = section.style.display==='none'?'block':'none';
+          loadComments(id);
+        });
+      });
+
+      async function loadComments(postId){
+        const commentList=document.getElementById(`commentList-${postId}`);
+        const res=await fetch(`/api/shareposts/${postId}/comments`, { headers:{'Authorization':'Bearer '+token} });
+        const comments=await res.json();
+        commentList.innerHTML='';
+        comments.forEach(c=>{
+          const div=document.createElement('div');
+          div.className='comment';
+          div.textContent=`${c.name}: ${c.comment}`;
+          commentList.appendChild(div);
+        });
+      }
+
+      document.querySelectorAll('[data-postid]').forEach(btn=>{
+        btn.addEventListener('click', async ()=>{
+          const postId=btn.getAttribute('data-postid');
+          const input=document.getElementById(`commentInput-${postId}`);
+          if(!input.value.trim()) return;
+          await fetch(`/api/shareposts/${postId}/comment`, { method:'POST', headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}, body:JSON.stringify({comment:input.value.trim()}) });
+          input.value='';
+          loadPosts();
+        });
+      });
+
+    } catch { container.innerHTML='<p class="text-danger">Failed to load posts.</p>'; }
+  }
+
+  form.addEventListener('submit', async e=>{
+    e.preventDefault();
+    const contentVal=document.getElementById('shareContent').value.trim();
+    const imageFile=document.getElementById('shareImage').files[0];
+    const formData=new FormData();
+    formData.append('content', contentVal);
+    if(imageFile) formData.append('image', imageFile);
+    try{
+      const res=await fetch('/api/shareposts',{ method:'POST', headers:{'Authorization':'Bearer '+token}, body:formData });
+      const data=await res.json();
+      msgDiv.textContent=res.ok?'Post shared.':data.error;
+      msgDiv.style.color=res.ok?'green':'red';
+      if(res.ok){ form.reset(); loadPosts(); }
+    } catch{ msgDiv.textContent='Server error.'; msgDiv.style.color='red'; }
+  });
+
+  loadPosts();
+}
+
+// ---------- Worker Posts ----------
+function loadWorkerPosts(){
+  setActiveNav(navWorker);
+  content.innerHTML=workerPostsHTML;
+  const form=document.getElementById('workerPostForm');
+  const msgDiv=document.getElementById('workerMessage');
+
+  async function loadPosts(){
+    const container=document.getElementById('workerPostsList');
+    try{
+      const res=await fetch('/api/workers',{ headers:{'Authorization':'Bearer '+token} });
+      const posts=await res.json();
+      container.innerHTML=posts.length?'':'<p>No worker posts yet.</p>';
+      posts.forEach(p=>{
+        const card=document.createElement('div');
+        card.className='col';
+        card.innerHTML=`<div class="card h-100 shadow-sm">
+          <div class="card-body">
+            <h5>${p.work_type}</h5>
+            <p>${p.description}</p>
+            <p><strong>Type:</strong> ${p.type}</p>
+            <p><strong>Location:</strong> ${p.location}</p>
+            <p><strong>Work Date:</strong> ${p.work_date}</p>
+            <p><small>${p.name}</small></p>
+          </div></div>`;
+        container.appendChild(card);
+      });
+    } catch { container.innerHTML='<p class="text-danger">Failed to load worker posts.</p>'; }
+  }
+
+  form.addEventListener('submit', async e=>{
+    e.preventDefault();
+    const type=document.getElementById('workerType').value;
+    const title=document.getElementById('workerTitle').value.trim();
+    const description=document.getElementById('workerDescription').value.trim();
+    const location=document.getElementById('workerLocation').value.trim();
+    const work_date=document.getElementById('workerDate').value;
+    try{
+      const res=await fetch('/api/worker_posts',{ method:'POST', headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}, body:JSON.stringify({type,title,description,location,work_date}) });
+      const data=await res.json();
+      msgDiv.textContent=res.ok?'Worker post created.':data.error;
+      msgDiv.style.color=res.ok?'green':'red';
+      if(res.ok){ form.reset(); loadPosts(); }
+    } catch{ msgDiv.textContent='Server error.'; msgDiv.style.color='red'; }
+  });
+
+  loadPosts();
+}
+
+// ---------- Messages ----------
+function loadMessages(){
+  setActiveNav(navMessages);
+  content.innerHTML=messagesHTML;
+
+  const chatContainer=document.getElementById('chatMessages');
+  const chatInput=document.getElementById('chatInput');
+  const chatUserId=document.getElementById('chatUserId');
+  const sendBtn=document.getElementById('sendChatBtn');
+  const loadBtn=document.getElementById('loadChatBtn');
+  const msgStatus=document.getElementById('messageStatus');
+
+  async function loadChat(){
+    const receiverId=chatUserId.value.trim();
+    if(!receiverId) return;
+    try{
+      const res=await fetch(`/api/messages/${receiverId}`, { headers:{'Authorization':'Bearer '+token} });
+      const messages=await res.json();
+      chatContainer.innerHTML='';
+      messages.forEach(m=>{
+        const div=document.createElement('div');
+        div.className='chat-message '+(m.sender===m.current_user?'chat-sent':'chat-received');
+        div.textContent=m.message;
+        chatContainer.appendChild(div);
+      });
+    } catch{ msgStatus.textContent='Failed to load chat.'; msgStatus.style.color='red'; }
+  }
+
+  sendBtn.addEventListener('click', async ()=>{
+    const receiverId=chatUserId.value.trim();
+    const message=chatInput.value.trim();
+    if(!receiverId || !message) return;
+    try{
+      const res=await fetch('/api/messages',{ method:'POST', headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}, body:JSON.stringify({receiver_id:receiverId,message}) });
+      if(res.ok){ chatInput.value=''; loadChat(); msgStatus.textContent=''; }
+      else { const data=await res.json(); msgStatus.textContent=data.error; msgStatus.style.color='red'; }
+    } catch{ msgStatus.textContent='Server error.'; msgStatus.style.color='red'; }
+  });
+
+  loadBtn.addEventListener('click', loadChat);
+}
+
+// ---------- Logout ----------
+function logout(){ localStorage.removeItem('token'); window.location.href='farmly.html'; }
+
+// ---------- Navigation Events ----------
+navAdd.addEventListener('click', loadAddListing);
+navView.addEventListener('click', loadViewListings);
+navShare.addEventListener('click', loadSharePosts);
+navWorker.addEventListener('click', loadWorkerPosts);
+navMessages.addEventListener('click', loadMessages);
+navLogout.addEventListener('click', logout);
+
+// ---------- Default page ----------
+// Make logo click go to default shared posts
+document.getElementById('homeBtn').addEventListener('click', () => {
+    loadSharePosts();
+});
+  window.addEventListener('DOMContentLoaded', () => {
+      loadViewListings(); // loads all listings automatically after login
+  });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html> 
